@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#3f5a63">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>頭痛日誌</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#eef1f0;--card:#fff;--tx:#1d2a2e;--mut:#667378;--ac:#3f5a63;--acx:#fff;--bd:#d9e0de;--on:#dbe9e4;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#101517;--card:#192124;--tx:#dde6e4;--mut:#8b9a9e;--ac:#8fb8b0;--acx:#10201d;--bd:#2a3639;--on:#29403d}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;padding:env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom))}
+#v{max-width:560px;margin:0 auto;padding:12px}
+h2{font-size:18px;margin:0}h3{font-size:15px;margin:16px 0 6px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:10px}
+.mut{color:var(--mut);font-size:14px}.c{text-align:center}
+.mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.mh button{font-size:24px;padding:0 14px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal b{font-size:12px;color:var(--mut);font-weight:400}
+.d{position:relative;aspect-ratio:1;border-radius:8px;border:1px solid var(--bd);font-size:14px}
+.d.t{border-color:var(--ac);border-width:2px}
+.d s{position:absolute;left:50%;bottom:4px;width:8px;height:8px;margin-left:-4px;border-radius:50%}
+.it{display:flex;gap:12px;align-items:center;cursor:pointer}
+.bd{min-width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--bd);border-radius:18px;padding:5px 12px;font-size:15px;background:var(--card)}
+.chip.on{background:var(--on);border-color:var(--ac);font-weight:600}
+input[type=date],textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px}
+textarea{min-height:90px}
+input[type=range]{width:100%;accent-color:var(--ac)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
+.st{display:flex;align-items:center;gap:10px}
+.st button{width:36px;height:36px;border-radius:50%;border:1px solid var(--bd);font-size:20px}
+.pri{background:var(--ac);color:var(--acx);border-radius:10px;padding:12px;width:100%;font-weight:600;margin-top:12px}
+.sec{border:1px solid var(--bd);border-radius:10px;padding:10px;width:100%;margin-top:8px}
+.bar{height:10px;border-radius:5px;background:var(--ac);min-width:2px}
+.warn{background:var(--on);border-radius:8px;padding:8px;font-size:14px;margin-top:8px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:12px 0;font-size:14px;color:var(--mut)}
+nav button.on{color:var(--ac);font-weight:700}
+</style>
+</head>
+<body>
+<div id="v"></div>
+<nav>
+<button data-t="home">日曆</button><button data-t="form">＋記錄</button><button data-t="stats">統計</button><button data-t="set">設定</button>
+</nav>
+<input type="file" id="fi" accept=".json" hidden>
+<script>
+const P=['早上','中午','下午','晚上','半夜'],EP=[...P,'仍未結束'],ED=['當天','隔天','第3天','第4天後'],REC=['立即','半天內','約1天','2天以上'],EFF=['無效','部分有效','有效'];
+const DEF={pre:['疲倦','打哈欠','頸肩僵硬','情緒變化','想吃甜食','睡眠不足','視覺先兆（閃光/盲點）','麻木/刺痛','無明顯徵兆'],
+dur:['單側痛','雙側痛','搏動痛','噁心','嘔吐','畏光','畏聲','怕味道','頭暈','活動加劇'],
+loc:['前額','太陽穴','後腦','頭頂','眼後','左側','右側'],
+trig:['睡眠不足','睡太多','壓力','經期','天氣變化','飲食','咖啡因','酒精','螢幕過久','運動','忘記吃飯'],
+after:['疲憊','虛脫','情緒低落','腦霧','怕吵','食慾差','完全恢復']};
+const NM={pre:'頭痛前狀態（可複選）',dur:'頭痛時狀態（可複選）',loc:'疼痛位置（可複選）',trig:'疑似誘因（可複選）',after:'恢復後狀態（可複選）'};
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}};
+let E=load('hl_e',[]),O={...DEF,...load('hl_o',{})},tab='home',cm=new Date(),f=null;
+const save=()=>{try{localStorage.setItem('hl_e',JSON.stringify(E));localStorage.setItem('hl_o',JSON.stringify(O))}catch{alert('儲存失敗，請確認手機儲存空間或瀏覽器設定')}};
+const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const col=n=>n<=3?'#4a9d7f':n<=6?'#d9962e':'#d4493f';
+const cmp=(a,b)=>b.date.localeCompare(a.date)||b.sp-a.sp;
+function nowP(){const h=new Date().getHours();return h<11?0:h<14?1:h<18?2:h<23?3:4}
+function mk(date){const p=nowP();return{id:Date.now(),date,sp:p,ed:0,ep:p,int:5,pre:[],dur:[],loc:[],trig:[],after:[],rec:0,pa:0,nv:0,eff:1,note:''}}
+function dtext(e){return e.ep==5?`${P[e.sp]} → 仍未結束`:`${P[e.sp]} → ${e.ed?['','隔天','第3天','第4天後'][e.ed]:''}${P[e.ep]}`}
+function slots(e){return e.ep==5?null:Math.max(1,e.ed*5+e.ep-e.sp+1)}
+function meds(e){const a=[];if(e.pa)a.push(`普拿疼加強錠×${e.pa}`);if(e.nv)a.push(`神經止痛藥×${e.nv}`);return a.length?a.join('、'):'未服藥'}
+const item=e=>`<div class="card it" data-a="edit" data-id="${e.id}"><span class="bd" style="background:${col(e.int)}">${e.int}</span><div><b>${e.date.slice(5)}　${dtext(e)}</b><div class="mut">${meds(e)}</div></div></div>`;
+const mc=(k,sel)=>`<div class="chips">${O[k].map(v=>`<button type="button" class="chip${sel.includes(v)?' on':''}" data-a="m" data-k="${k}" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</div>`;
+const sc=(k,labels,cur)=>`<div class="chips">${labels.map((v,i)=>`<button type="button" class="chip${cur==i?' on':''}" data-a="s" data-k="${k}" data-v="${i}">${v}</button>`).join('')}</div>`;
+
+function home(){
+const y=cm.getFullYear(),m=cm.getMonth(),ms=`${y}-${String(m+1).padStart(2,'0')}`,first=new Date(y,m,1).getDay(),dn=new Date(y,m+1,0).getDate(),by={};
+E.forEach(e=>{if(e.date.startsWith(ms)){const d=+e.date.slice(8);by[d]=Math.max(by[d]||0,e.int)}});
+let g=['日','一','二','三','四','五','六'].map(x=>`<b>${x}</b>`).join('');
+for(let i=0;i<first;i++)g+='<i></i>';
+for(let d=1;d<=dn;d++){const ds=`${ms}-${String(d).padStart(2,'0')}`;g+=`<button class="d${ds==today()?' t':''}" data-a="day" data-d="${ds}">${d}${by[d]?`<s style="background:${col(by[d])}"></s>`:''}</button>`}
+const L=E.filter(e=>e.date.startsWith(ms)).sort(cmp);
+return `<div class="card"><div class="mh"><button data-a="prev">‹</button><h2>${y} 年 ${m+1} 月</h2><button data-a="next">›</button></div><div class="cal">${g}</div><p class="mut c">本月發作 ${L.length} 次。點日期可新增記錄。</p></div>`+(L.map(item).join('')||'<p class="mut c">這個月還沒有記錄</p>')}
+
+function form(){
+if(!f)f=mk(today());
+const old=E.some(x=>x.id==f.id),n=slots(f);
+return `<div class="card"><h3 style="margin-top:0">開始日期</h3><input type="date" data-f="date" value="${f.date}">
+<h3>開始時段</h3>${sc('sp',P,f.sp)}
+<h3>結束於</h3>${sc('ed',ED,f.ed)}<div style="height:6px"></div>${sc('ep',EP,f.ep)}
+<p class="mut">${dtext(f)}${n?`（約跨 ${n} 個時段）`:''}</p>
+<h3>疼痛強度：<span id="iv">${f.int}</span> / 10</h3><input type="range" min="1" max="10" value="${f.int}" data-f="int">
+${['pre','dur','loc','trig'].map(k=>`<h3>${NM[k]}</h3>${mc(k,f[k])}`).join('')}
+<h3>止痛藥（顆數）</h3>
+<div class="row"><span>普拿疼加強錠</span><span class="st"><button data-a="st" data-k="pa" data-n="-1">−</button><b>${f.pa}</b><button data-a="st" data-k="pa" data-n="1">＋</button></span></div>
+<div class="row"><span>神經止痛藥</span><span class="st"><button data-a="st" data-k="nv" data-n="-1">−</button><b>${f.nv}</b><button data-a="st" data-k="nv" data-n="1">＋</button></span></div>
+${f.pa||f.nv?`<p class="mut" style="margin:6px 0 4px">效果</p>${sc('eff',EFF,f.eff)}`:''}
+<h3>${NM.after}</h3>${mc('after',f.after)}
+<h3>恢復所需時間</h3>${sc('rec',REC,f.rec)}
+<h3>備註</h3><textarea data-f="note" placeholder="例如：當天睡眠、飲食、特別事件">${esc(f.note)}</textarea>
+<button class="pri" data-a="save">儲存記錄</button>
+${old?'<button class="sec" data-a="del">刪除這筆</button>':''}</div>`}
+
+function stats(){
+const mk2=d=>d.toISOString().slice(0,7),cur=mk2(new Date()),ms=[];
+for(let i=5;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);ms.push(mk2(d))}
+const cnt=ms.map(m=>E.filter(e=>e.date.startsWith(m)).length),mx=Math.max(1,...cnt);
+const T=E.filter(e=>e.date.startsWith(cur)),days=new Set(T.map(e=>e.date)).size,md=new Set(T.filter(e=>e.pa||e.nv).map(e=>e.date)).size;
+const avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):'–';
+const top=(k)=>{const c={};E.forEach(e=>e[k].forEach(v=>c[v]=(c[v]||0)+1));return Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([v,n])=>`${esc(v)}（${n}）`).join('、')||'–'};
+const sl=E.map(slots).filter(Boolean);
+const mt=E.filter(e=>e.pa||e.nv);
+const ef=EFF.map((x,i)=>`${x} ${mt.filter(e=>e.eff==i).length}`).join('，');
+return `<div class="card"><h2>本月</h2><p>發作 ${T.length} 次，涉及 ${days} 天<br>平均強度 ${avg(T.map(e=>e.int))}<br>服藥 ${md} 天</p>
+${md>=10?'<div class="warn">本月服藥天數偏多。止痛藥用太頻繁可能反而讓頭痛變多，建議把這份記錄帶給醫師討論。</div>':''}</div>
+<div class="card"><h2>近 6 個月發作次數</h2>${ms.map((m,i)=>`<div class="row"><span class="mut" style="width:56px">${m.slice(2)}</span><div style="flex:1"><div class="bar" style="width:${cnt[i]/mx*100}%"></div></div><b>${cnt[i]}</b></div>`).join('')}</div>
+<div class="card"><h2>全部記錄（${E.length} 筆）</h2><p>平均強度 ${avg(E.map(e=>e.int))}<br>平均跨 ${avg(sl)} 個時段<br>常見誘因：${top('trig')}<br>常見前兆：${top('pre')}<br>常見症狀：${top('dur')}<br>止痛藥效果：${ef}</p></div>`}
+
+function sett(){
+return `<div class="card"><h2>資料</h2><p class="mut">所有資料只存在這支手機的瀏覽器裡。換手機或清除瀏覽資料前，請先備份。</p>
+<button class="sec" data-a="csv">匯出 CSV（給醫師／Excel）</button><button class="sec" data-a="json">備份成檔案</button><button class="sec" data-a="imp">從備份檔還原</button></div>
+<div class="card"><h2>自訂選項</h2><p class="mut">一行一個選項。</p>${Object.keys(NM).map(k=>`<h3>${NM[k].replace('（可複選）','')}</h3><textarea id="o-${k}">${esc(O[k].join('\n'))}</textarea>`).join('')}
+<button class="pri" data-a="so">儲存選項</button><button class="sec" data-a="ro">還原預設選項</button></div>
+<div class="card"><button class="sec" style="color:#d4493f;margin:0" data-a="clr">清除全部記錄</button></div>`}
+
+function render(){$('#v').innerHTML={home,form,stats,set:sett}[tab]();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab))}
+function dl(name,txt,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3)}
+
+document.addEventListener('click',ev=>{
+const nb=ev.target.closest('nav button');if(nb){tab=nb.dataset.t;if(tab!='form')f=null;render();return}
+const b=ev.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,d=b.dataset;
+if(a=='prev'||a=='next'){cm=new Date(cm.getFullYear(),cm.getMonth()+(a=='next'?1:-1),1);render()}
+else if(a=='day'){f=mk(d.d);tab='form';render();scrollTo(0,0)}
+else if(a=='edit'){f=JSON.parse(JSON.stringify(E.find(e=>e.id==d.id)));tab='form';render();scrollTo(0,0)}
+else if(a=='m'){const s=f[d.k],i=s.indexOf(d.v);i<0?s.push(d.v):s.splice(i,1);b.classList.toggle('on')}
+else if(a=='s'){f[d.k]=+d.v;render()}
+else if(a=='st'){f[d.k]=Math.max(0,f[d.k]+ +d.n);render()}
+else if(a=='save'){const i=E.findIndex(e=>e.id==f.id);i<0?E.push(f):E[i]=f;save();cm=new Date(f.date+'T00:00');f=null;tab='home';render();scrollTo(0,0)}
+else if(a=='del'){if(confirm('確定刪除這筆記錄？')){E=E.filter(e=>e.id!=f.id);save();f=null;tab='home';render()}}
+else if(a=='csv'){const H=['日期','開始時段','結束','強度','頭痛前','頭痛時','位置','誘因','恢復後','恢復所需','普拿疼加強錠','神經止痛藥','藥效','備註'];
+const q=s=>`"${String(s).replace(/"/g,'""')}"`;
+dl('頭痛日誌.csv','\ufeff'+[H.map(q).join(','),...[...E].sort(cmp).map(e=>[e.date,P[e.sp],dtext(e).split(' → ')[1],e.int,e.pre.join('、'),e.dur.join('、'),e.loc.join('、'),e.trig.join('、'),e.after.join('、'),REC[e.rec],e.pa,e.nv,(e.pa||e.nv)?EFF[e.eff]:'',e.note].map(q).join(','))].join('\n'),'text/csv')}
+else if(a=='json')dl(`頭痛日誌備份-${today()}.json`,JSON.stringify({e:E,o:O}),'application/json');
+else if(a=='imp')$('#fi').click();
+else if(a=='so'){Object.keys(NM).forEach(k=>{const v=$('#o-'+k).value.split('\n').map(x=>x.trim()).filter(Boolean);if(v.length)O[k]=v});save();alert('已儲存');render()}
+else if(a=='ro'){if(confirm('還原成預設選項？已記錄的內容不受影響。')){O={...DEF};save();render()}}
+else if(a=='clr'){if(confirm('這會刪除全部記錄，且無法復原。確定嗎？')&&confirm('再確認一次：真的要全部清除？')){E=[];save();render()}}
+});
+document.addEventListener('input',ev=>{const k=ev.target.dataset.f;if(!k||!f)return;f[k]=k=='int'?+ev.target.value:ev.target.value;if(k=='int')$('#iv').textContent=f.int});
+$('#fi').addEventListener('change',async ev=>{try{const j=JSON.parse(await ev.target.files[0].text()),ids=new Set(E.map(e=>e.id));
+j.e.forEach(e=>{if(!ids.has(e.id))E.push(e)});if(j.o)O={...DEF,...j.o};save();alert('已還原');render()}catch{alert('檔案格式不正確')}ev.target.value=''});
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
